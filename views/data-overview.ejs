@@ -1,120 +1,47 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <%- include('partials/head') %> <%-
-    include('data-overview/head-data-overview') %>
-  </head>
-
-  <body>
-    <!-- Are comments included ? -->
-
-    <header><%- include('partials/navbar'); %></header>
-
-    <main class="text-primary">
-      <div id="report-top" class="p-2">
-        <div class="row justify-content-between">
-          <div class="col-9 d-flex align-items-center justify-content-start">
-            <h3 class="m-0">Data Overview Report</h3>
-          </div>
-          <div class="col-3 d-flex align-items-center justify-content-end">
-            <a href="/" class="btn btn-primary">Go&nbsp;back</a>
-          </div>
-        </div>
-
-        <div class="mt-2">
-          <div class="row">
-            <div class="col-sm-12 col-md-6">
-              <div class="h-100 p-2">
-                <div
-                  id="location-map"
-                  class="h-100 w-100"
-                  style="min-height: 256px"
-                ></div>
-              </div>
-            </div>
-
-            <div class="col">
-              <p>
-                Address:
-                <span class="fw-bold"><%= addressMetadata.label %></span>
-              </p>
-              <p>
-                Climate cluster:
-                <span class="fw-bold"><%= climateSummaryText.title %></span>
-              </p>
-              <ul class="ps-3">
-                <% climateSummaryText.keyMessages.forEach(v=> { %>
-                <li><%- v %></li>
-                <% }); %>
-              </ul>
-            </div>
-          </div>
-
-          <script>
-            showLocationMap(
-              "location-map",
-              "<%=addressMetadata.LATITUDE %>",
-              "<%=addressMetadata.LONGITUDE %>"
-            );
-          </script>
-        </div>
-
-        <div class="mt-2">
-          <h4>Emission scenario</h4>
-          <div style="max-width: 500px; margin: auto">
-            <div
-              id="emission-selector"
-              class="btn-group"
-              role="group"
-              aria-label="Basic radio toggle button group"
-              style="width: 100%"
-            >
-              <input
-                type="radio"
-                class="btn-check"
-                name="btnradio"
-                id="btn-rcp45"
-                autocomplete="off"
-                checked
-              />
-              <label class="btn btn-outline-primary" for="btn-rcp45"
-                >Low (RCP 4.5)</label
-              >
-
-              <input
-                type="radio"
-                class="btn-check"
-                name="btnradio"
-                id="btn-rcp85"
-                autocomplete="off"
-              />
-              <label class="btn btn-outline-primary" for="btn-rcp85"
-                >High (RCP 8.5)</label
-              >
-            </div>
-          </div>
-          <script>
-            addEmissionToggleToButtons();
-          </script>
-        </div>
-
-        <div>
-          <h4>Summary</h4>
-          <%- include('data-overview/summary-section', data ); %>
-        </div>
-      </div>
-
-      <div id="env-vars" class="p-2">
-        <h4>Environmental parameters</h4>
-        <%- include('data-overview/environmental-parameter-section', data); %>
-      </div>
-
-      <div id="poli-vars" class="p-2">
-        <h4>Politics</h4>
-        <%- include('data-overview/mp-overview-section', mpData) %>
-      </div>
-    </main>
-
-    <footer><%- include('partials/footer'); %></footer>
-  </body>
-</html>
+<!DOCTYPE html><html lang="en">
+<head><%- include('partials/head', { pageTitle: 'Climate report' }) %><%- include('data-overview/head-data-overview') %></head>
+<body>
+<header><%- include('partials/navbar') %></header>
+<main id="main-content" class="report-main">
+    <div class="report-topline"><a href="/" class="back-link">← Search another address</a><button class="button-secondary" type="button" onclick="window.print()">Print report</button></div>
+    <div class="report-heading">
+        <div><p class="eyebrow"><%= demo ? 'Illustrative sample' : 'Your local climate' %></p><h1><%= addressMetadata.label %></h1><p class="report-subtitle">Explore historical conditions and model projections under two emissions scenarios.</p></div>
+        <% if (!demo) { %><div class="location-coords"><strong>Selected location</strong><span><%= addressMetadata.LATITUDE.toFixed(4) %>°, <%= addressMetadata.LONGITUDE.toFixed(4) %>°</span></div><% } %>
+    </div>
+    <% if (demo) { %><div class="notice sample-notice"><strong>Sample data only.</strong> This report uses the repository’s stored example climate datasets. It is not an assessment for a real property.</div><% } %>
+    <% if (partial) { %><div class="notice"><strong>Some data are unavailable.</strong> Available results are shown below. Missing observations or projections are never treated as zero.</div><% } %>
+    <% if (!demo) { %><div class="location-section"><div id="location-map" data-lat="<%= addressMetadata.LATITUDE %>" data-lon="<%= addressMetadata.LONGITUDE %>" aria-label="Location map"></div><div><h2>About this location</h2><p>The address identifies a location used to query climate model data. It does not imply that the model resolves conditions at the building scale.</p><p>Use the map to confirm the selected location.</p></div></div><% } %>
+    <section class="scenario-panel" aria-labelledby="scenario-title">
+        <div><h2 id="scenario-title">Compare emissions scenarios</h2><p>These are alternative model pathways, not predictions of which future will occur.</p></div>
+        <fieldset id="emission-selector" class="scenario-selector"><legend class="sr-only">Select emissions scenario</legend>
+            <input type="radio" name="scenario" id="btn-rcp45" value="rcp45" checked><label for="btn-rcp45"><strong>RCP 4.5</strong><span>Intermediate</span></label>
+            <input type="radio" name="scenario" id="btn-rcp85" value="rcp85"><label for="btn-rcp85"><strong>RCP 8.5</strong><span>Very high</span></label>
+        </fieldset>
+    </section>
+    <section aria-label="Climate indicators" class="indicator-grid">
+        <% data.forEach(row => { %>
+            <article class="indicator-card">
+                <h2><%= row.name %></h2><p class="indicator-description"><%= row.description %></p>
+                <% if (!row.available) { %><p class="metric-unavailable">Data unavailable for this indicator.</p><% } else { %>
+                    <div class="metric-columns"><div><span class="metric-label">Observed mean</span><strong><%= row.past %> <% if (row.past !== 'Unavailable') { %><small><%= row.units %></small><% } %></strong><span class="metric-period"><%= row.historicalPeriod ? row.historicalPeriod.start + '–' + row.historicalPeriod.end + ' · ' + row.historicalPeriod.count + ' years' : 'No observations' %></span></div>
+                    <% row.scenarios.forEach((scenario, i) => { const scenarioName = i === 0 ? 'rcp45' : 'rcp85'; const future = i === 0 ? row.future45 : row.future85; const change = i === 0 ? row.change45 : row.change85; %>
+                        <div data-scenario="<%= scenarioName %>" <%= i === 1 ? 'hidden' : '' %>><span class="metric-label">Projected mean · RCP <%= i === 0 ? '4.5' : '8.5' %></span><strong><%= future %> <% if (scenario) { %><small><%= row.units %></small><% } %></strong><span class="metric-period"><%= scenario ? scenario.period.start + '–' + scenario.period.end + ' · ' + scenario.period.count + ' years' : 'No projection' %></span></div>
+                    <% }) %></div>
+                    <% row.scenarios.forEach((scenario, i) => { const scenarioName = i === 0 ? 'rcp45' : 'rcp85'; const change = i === 0 ? row.change45 : row.change85; %>
+                        <div class="change-box" data-scenario="<%= scenarioName %>" <%= i === 1 ? 'hidden' : '' %>><span>Difference from observed mean</span><strong><%= change %><% if (change !== 'Unavailable') { %> <%= row.units %><% } %></strong><% if (scenario) { %><span class="model-range">Model means: <%= scenario.min.toFixed(1) %>–<%= scenario.max.toFixed(1) %> <%= row.units %> · <%= scenario.modelCount %> model<%= scenario.modelCount === 1 ? '' : 's' %></span><% } %></div>
+                    <% }) %>
+                    <details class="trend-details"><summary>View yearly trends</summary><div class="chart-frame"><canvas id="chart-<%= row.key %>" data-chart="<%= JSON.stringify(row.data) %>" data-units="<%= row.units %>" aria-label="Yearly climate data chart" role="img"></canvas></div>
+                        <details><summary>View data table</summary><div class="table-wrap"><table><thead><tr><th>Year</th><th>Observed</th><th>RCP 4.5</th><th>RCP 8.5</th></tr></thead><tbody>
+                        <% const years = [...new Set(row.data.flat().map(v => v.year))].sort((a,b) => a-b); const seriesMaps = row.data.map(series => new Map(series.map(v => [v.year,v.value]))); years.forEach(year => { %><tr><th scope="row"><%= year %></th><% seriesMaps.forEach(series => { %><td><%= series.has(year) ? series.get(year).toFixed(1) : '—' %></td><% }) %></tr><% }) %>
+                        </tbody></table></div></details>
+                    </details>
+                <% } %>
+            </article>
+        <% }) %>
+    </section>
+    <section class="method-note"><h2>How to read these results</h2><p>Each projection is an equally weighted average of available models over their shared years. The displayed model range spans the minimum and maximum individual model means; it is not a confidence interval. Observation and projection periods can overlap. Differences are comparisons of period averages, not forecasts for a particular year.</p><p>These data do not assess building-specific exposure to flooding, coastal inundation, bushfire damage or insurance losses. <a href="/evidence">Read more about the data and methodology.</a></p></section>
+    <% if (!demo) { %><section class="policy-section"><h2>Local climate policy</h2><% if (mpData?.latest_member?.name && Array.isArray(mpData.policy_comparisons)) { %><p>Representative in the available voting-record dataset: <strong><%= mpData.latest_member.name.first %> <%= mpData.latest_member.name.last %></strong> (<%= mpData.latest_member.electorate %>).</p><p>These records may be historical. Verify current representation and individual votes at <a href="https://theyvoteforyou.org.au/">They Vote For You</a>.</p><% mpData.policy_comparisons.filter(bin => bin.policy_comparisons.length).forEach(bin => { %><details class="policy-detail"><summary><%= bin.title %> (<%= bin.policy_comparisons.length %>)</summary><ul><% bin.policy_comparisons.forEach(item => { %><li><strong><%= item.policy.name %></strong><p><%= item.policy.description %></p></li><% }) %></ul></details><% }) %><% } else { %><p>Voting records are unavailable for this address. See <a href="https://theyvoteforyou.org.au/">They Vote For You</a> to explore federal voting records.</p><% } %></section><% } %>
+</main>
+<footer><%- include('partials/footer') %></footer>
+<script>addEmissionToggleToButtons(); document.addEventListener('DOMContentLoaded', () => { initReportCharts(); const map = document.getElementById('location-map'); if (map) showLocationMap('location-map', map.dataset.lat, map.dataset.lon); });</script>
+</body></html>

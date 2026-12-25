@@ -1,21 +1,17 @@
+import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
-import concat from "concat-files";
-import { readdirSync } from 'fs';
-import { join } from "path";
-
-function concatFolder(folderPath, outputFile) {
-
-    const files = readdirSync(folderPath)
-        //.filter(file => file.endsWith('.js'))
-        .map(file => join(folderPath, file));
-
-    concat(files, outputFile, (err) => {
-        if (err) throw err;
-        console.log(`${outputFile} created`);
-    });
+// Deterministic build without platform-specific shell redirection or external bundlers.
+for (const [directory, extension, destination] of [
+    ['frontend-assets/js', '.js', 'public/frontend-functions.min.js'],
+    ['frontend-assets/css', '.css', 'public/styles.min.css']
+]) {
+    const active = extension === '.js' ? ['addEmissionToggleToButtons.js', 'autocompleteAddress.js', 'dataOverviewChartjs.js', 'showLocationMap.js'] : ['styles.css'];
+    const available = await readdir(directory);
+    const files = active.filter(name => available.includes(name)).sort();
+    if (files.length !== active.length) throw new Error('Missing frontend assets');
+    const content = await Promise.all(files.map(name => readFile(path.join(directory, name), 'utf8')));
+    await mkdir(path.dirname(destination), { recursive: true });
+    await writeFile(destination, content.join(extension === '.js' ? '\n;\n' : '\n\n'));
+    console.log(`Built ${destination} (${files.length} files)`);
 }
-
-// js
-concatFolder('frontend-assets/js', 'frontend-assets/tmp/frontend-functions.js')
-concatFolder('frontend-assets/css', 'frontend-assets/tmp/frontend-styles.css')
-

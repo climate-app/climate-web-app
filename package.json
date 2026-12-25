@@ -1,34 +1,30 @@
 {
   "name": "climate-app",
   "version": "1.0.0",
-  "description": "The awesome climate app",
+  "description": "Local climate observations and projections for NSW addresses",
   "main": "server.js",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "prestart": "yarn buildFiles",
+    "prestart": "node backend-functions/concatFrontendAssets.js",
     "startDev": "nodemon",
-    "buildFiles": "yarn concat && yarn minifyJS && yarn minifyCSS",
-    "concat": "node ./backend-functions/concatFrontendAssets.js",
-    "minifyJS": "minify ./frontend-assets/tmp/frontend-functions.js > ./public/frontend-functions.min.js",
-    "minifyCSS": "minify ./frontend-assets/tmp/frontend-styles.css > ./public/styles.min.css",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "buildFiles": "node backend-functions/concatFrontendAssets.js",
+    "test": "node --test tests/*.test.js",
+    "test:ui": "playwright test"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "autocompleter": "^9.3.2",
-    "concat-files": "^0.1.1",
-    "d3": "^7.9.0",
     "dotenv": "^16.4.7",
     "ejs": "^3.1.10",
-    "express": "^4.21.1",
-    "express-minify-html-2": "^2.0.0",
-    "fs": "^0.0.1-security",
-    "minify": "^13.0.0",
+    "express": "^4.21.1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
     "nodemon": "^3.1.7",
-    "papaparse": "^5.5.2",
-    "path": "^0.12.7"
+    "@playwright/test": "^1.51.0"
   }
 }
