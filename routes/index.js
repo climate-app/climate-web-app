@@ -1,8 +1,3 @@
-
 import express from 'express';
-export const route = express.Router()
-
-// define the home page route
-route.get('/', (req, res) => {
-  res.render('index');
-})
+export const route = express.Router();
+route.get('/', (_req, res) => res.render('index', { demoMode: process.env.USETESTDATA === 'true' }));

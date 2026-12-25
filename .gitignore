@@ -1,9 +1,12 @@
 .env
 node_modules/
-package-lock.json
 *.excalidraw
 test-meiliserch-js.html
 Setup-notes.txt
 .DS_Store
 **/.DS_Store
 yarn.lock
+playwright-report/
+test-results/
+
+.preview/

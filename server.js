@@ -1,74 +1,51 @@
-
 import 'dotenv/config';
 import express from 'express';
-import minifyHTML from 'express-minify-html-2'
-
-// Environment set up
-let isTesting = process.env.USETESTDATA == 'true'
-
-let PORT = process.env.ENV == 'prod' ? process.env.PORTPROD : process.env.PORTDEV
-
-// Routes/Pages 
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { route as index } from './routes/index.js';
 import { dataOverview } from './routes/data-overview.js';
-import { otherPage } from './routes/other-page.js';
 import { about } from './routes/about.js';
 import { route as evidence } from './routes/evidence.js';
-import { route as meilisearchKey } from "./routes/meilisearch-api-key.js"
-import { route as testJsons } from "./routes/test-jsons.js"
-import { route as voteCountJson } from "./routes/vote-counts.js"
-import { route as indraWebJson } from "./routes/indraweb.js"
-import { route as printEnv } from "./routes/env.js"
-import { route as climateKeyMessages } from "./routes/climate-key-messages.js"
+import { route as addressSearch } from './routes/address-search.js';
+import { route as meilisearchKey } from './routes/meilisearch-api-key.js';
+import { route as voteCountJson } from './routes/vote-counts.js';
+import { route as climateKeyMessages } from './routes/climate-key-messages.js';
 
-
-// Middlewares
-let allowCrossDomain = function (req, res, next) {
-    res.header('Access-Control-Allow-Origin', "http://localhost:9876");
-    res.header('Access-Control-Allow-Headers', "*");
-    next();
+export function createApp() {
+    const app = express();
+    const root = path.dirname(fileURLToPath(import.meta.url));
+    app.disable('x-powered-by');
+    app.set('views', path.join(root, 'views'));
+    app.set('view engine', 'ejs');
+    app.use((_req, res, next) => {
+        res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
+        next();
+    });
+    app.use(express.static(path.join(root, 'public'), { maxAge: '1h', etag: true }));
+    app.get('/healthz', (_req, res) => res.json({ status: 'ok', mode: process.env.USETESTDATA === 'true' ? 'demo' : 'live' }));
+    app.use('/', index);
+    app.use('/data-overview', (req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, dataOverview);
+    app.use('/about', about);
+    app.use('/evidence', evidence);
+    app.get('/politics', (_req, res) => res.render('politics'));
+    app.get('/other-page', (_req, res) => res.redirect(302, '/about'));
+    app.use('/api/addresses', addressSearch);
+    app.use('/meilikey', meilisearchKey);
+    app.use('/getvotecounts', voteCountJson);
+    app.use('/climatekeymessages', climateKeyMessages);
+    app.use((_req, res) => res.status(404).render('error', { title: 'Page not found', message: 'The page you were looking for is not available.' }));
+    app.use((error, _req, res, next) => {
+        if (res.headersSent) return next(error);
+        const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
+        // Do not log API credentials, full environment or residential addresses.
+        if (status >= 500) console.error(`Request failed (${status}): ${error.name}`);
+        res.status(status).render('error', { title: status === 404 ? 'Address not found' : status >= 500 ? 'Something is unavailable' : 'Check your address', message: status === 500 ? 'We could not complete your request. Please try again.' : error.message });
+    });
+    return app;
 }
 
-let minifyHtmlOpts = {
-    override: true,
-    exception_url: false,
-    htmlMinifier: {
-        removeComments: true,
-        collapseWhitespace: true,
-        collapseBooleanAttributes: true,
-        removeAttributeQuotes: true,
-        removeEmptyAttributes: true
-    }
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const PORT = Number(process.env.PORT || (process.env.ENV === 'prod' ? process.env.PORTPROD || 8080 : process.env.PORTDEV || 8081));
+    if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('Invalid PORT configuration.');
+    createApp().listen(PORT, () => console.log(`MyClimate listening on port ${PORT}`));
 }
-
-
-
-// App
-const app = express();
-app.set('view engine', 'ejs');
-app.use(express.static('public'))
-app.use(minifyHTML(minifyHtmlOpts))
-
-if (process.env.ENV == 'dev') {
-    app.use(allowCrossDomain)
-    app.use('/printEnv', printEnv)
-    app.use('/indraweb', indraWebJson)
-    app.use('/testjsons', testJsons)
-}
-
-app.use('/', index)
-app.use('/data-overview', dataOverview)
-app.use('/other-page', otherPage)
-app.use('/about', about)
-app.use('/evidence', evidence)
-app.use('/politics', otherPage)
-app.use('/meilikey', meilisearchKey)
-app.use('/getvotecounts', voteCountJson)
-app.use('/climatekeymessages', climateKeyMessages)
-
-app.listen(PORT, () => {
-    console.log(`Server started at localhost:${PORT}`)
-    if (isTesting) {
-        console.log('In TESTING mode: using test data in ./data/test-data and not indraweb api')
-    }
-})

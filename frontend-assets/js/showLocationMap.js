@@ -1,34 +1,12 @@
 function showLocationMap(id, lat, lon) {
-
-    let coords = [Number(lat), Number(lon)]
-
-    let map =
-        L.map(id, {
-            zoomControl: true,
-            attributionControl: false,
-            boxZoom: false,
-            doubleClickZoom: false,
-            dragging: false,
-            keyboard: false,
-            //scrollWheelZoom: 'center',
-            scrollWheelZoom: false,
-            touchZoom: 'center',
-            minZoom: 7,
-            zoom: 18,
-            center: coords
-            //center: [<%=addressMetadata.LATITUDE %>, <%=addressMetadata.LONGITUDE %>]
-        })
-
-    L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}.jpg').addTo(map)
-
-    L.marker(coords, {
-        icon: L.icon({
-            iconUrl: 'images/marker-icon-red.png', //https://github.com/pointhi/leaflet-color-markers
-            iconSize: [25, 41],
-            iconAnchor: [12, 41],
-            popupAnchor: [1, -34],
-            shadowSize: [41, 41]
-        })
-
-    }).addTo(map);
+    const container = document.getElementById(id);
+    if (!container || typeof L === 'undefined') return;
+    const coords = [Number(lat), Number(lon)];
+    if (!coords.every(Number.isFinite)) return;
+    try {
+        const map = L.map(id, { scrollWheelZoom: false, zoom: 15, center: coords });
+        const tiles = L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri and contributors', maxZoom: 19 });
+        tiles.addTo(map);
+        L.marker(coords, { icon: L.icon({ iconUrl: '/images/marker-icon-red.png', iconSize: [25, 41], iconAnchor: [12, 41] }) }).addTo(map);
+    } catch { /* Coordinates remain available in the report. */ }
 }

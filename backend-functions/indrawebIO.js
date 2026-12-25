@@ -1,102 +1,56 @@
-import 'dotenv/config';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
-let isTesting = process.env.USETESTDATA == 'true'
-
-const apiConfig = {
-    host: "https://dev.indraweb.io",
-    apiKey: process.env.INDRAKEY
+const endpointMap = {
+    getAnnualObservations: 'observations/timeslice/annual/getAnnualObservations',
+    getAnnualProjections: 'projections/timeslice/annual/getAnnualProjections',
+    getAnnualThresholdObservations: 'observations/threshold/annual/getAnnualThresholdObservations',
+    getAnnualThresholdProjections: 'projections/threshold/annual/getAnnualThresholdProjections',
+    getAnnualFFDIObservations: 'observations/ffdi/annual/getAnnualFFDI',
+    getAnnualFFDIProjections: 'projections/ffdi/annual/getAnnualFFDIProjections'
 };
 
-const indrawebApiCall = async (endpoint, queryParams = {}, options = {}, testMode = isTesting) => {
-
-    if (testMode) {
-
-        let fileId = endpoint.split('/').slice(-1)
-        let hasRCP = 'emission' in queryParams
-
-        if (hasRCP) {
-           fileId = `${fileId}-${queryParams.emission}`
+export function createClimateClient({
+    host = process.env.INDRA_HOST || 'https://dev.indraweb.io',
+    apiKey = process.env.INDRAKEY,
+    demo = false,
+    fetchImpl = globalThis.fetch,
+    timeoutMs = 12000,
+    ttlMs = 60 * 60 * 1000,
+    maxEntries = 512,
+    maxPending = 100,
+    fixtureDirectory = path.resolve('data/test-data')
+} = {}) {
+    const cache = new Map(), pending = new Map();
+    async function read(endpoint, params) {
+        if (demo) {
+            const file = endpoint.split('/').at(-1) + (params.emission ? `-${params.emission}` : '') + '.json';
+            return JSON.parse(await readFile(path.join(fixtureDirectory, file), 'utf8'));
         }
-        
-        const response = await fetch(`http://localhost:8081/testjsons/${fileId}`);
-        if (!response.ok) {
-            throw new Error(`API request failed with status ${response.status}`);
-        }
-        return await response.json();
+        if (!apiKey) throw new Error('Climate data service is not configured.');
+        const url = new URL(`${host.replace(/\/$/, '')}/${endpoint}`);
+        url.search = new URLSearchParams(params).toString();
+        const response = await fetchImpl(url, { headers: { Accept: 'application/json', 'X-API-Key': apiKey }, signal: AbortSignal.timeout(timeoutMs) });
+        if (!response.ok) throw new Error(`Climate service returned HTTP ${response.status}.`);
+        const payload = await response.json();
+        if (!Array.isArray(payload?.data) || !payload.data.length) throw new Error('Climate service returned no data.');
+        return payload;
     }
-
-    // Construct the query string from the queryParams object
-    const queryString = new URLSearchParams(queryParams).toString();
-    const url = `${apiConfig.host}/${endpoint}${queryString ? `?${queryString}` : ''}`;
-
-    // Merge custom options with default headers
-    const config = {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-API-Key': `${apiConfig.apiKey}`
-        },
-        ...options,
-    };
-
-    //console.log(url)
-    //console.log(config)
-
-    try {
-        const response = await fetch(url, config);
-        if (!response.ok) {
-            throw new Error(`API request failed with status ${response.status}`);
-        }
-        return await response.json();
-    } catch (error) {
-        console.error("Error in API call:", error);
-        throw error;
+    async function request(endpoint, params) {
+        const key = `${endpoint}?${new URLSearchParams(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)))}`;
+        const cached = cache.get(key);
+        if (cached?.expires > Date.now()) return cached.value;
+        if (pending.has(key)) return pending.get(key);
+        if (pending.size >= maxPending) throw new Error('Climate service is busy.');
+        const promise = read(endpoint, params).then(value => {
+            if (cache.size >= maxEntries) cache.delete(cache.keys().next().value);
+            cache.set(key, { value, expires: Date.now() + ttlMs });
+            return value;
+        }).finally(() => pending.delete(key));
+        pending.set(key, promise);
+        return promise;
     }
-};
-
-
-//const getAnnualObservations = async (queryParams) => {
-async function getAnnualObservations(queryParams) {
-    let endpoint = "observations/timeslice/annual/getAnnualObservations"
-    // c('lon', 'lat','variable', 'startYear', 'endYear')  
-    return indrawebApiCall(endpoint, queryParams);
+    return Object.fromEntries(Object.entries(endpointMap).map(([key, endpoint]) => [key, params => request(endpoint, params)]));
 }
 
-async function getAnnualProjections(queryParams) {
-    let endpoint = "projections/timeslice/annual/getAnnualProjections"
-    //c('lon', 'lat','variable', 'years', 'emission')
-    return indrawebApiCall(endpoint, queryParams);
-}
-
-async function getAnnualThresholdObservations(queryParams) {
-    let endpoint = "observations/threshold/annual/getAnnualThresholdObservations"
-    //  c('lon', 'lat','variable', 'startYear', 'endYear', 'threshold', 'operator')
-    return indrawebApiCall(endpoint, queryParams);
-}
-
-async function getAnnualThresholdProjections(queryParams) {
-    let endpoint = "projections/threshold/annual/getAnnualThresholdProjections"
-    //c('lon', 'lat','variable', 'years', 'emission', 'threshold', 'operator')
-    return indrawebApiCall(endpoint, queryParams);
-}
-
-async function getAnnualFFDIObservations(queryParams) {
-    let endpoint = "observations/ffdi/annual/getAnnualFFDI"
-    //c('lon', 'lat', 'startYear', 'endYear', 'threshold')
-    return indrawebApiCall(endpoint, queryParams);
-}
-
-async function getAnnualFFDIProjections(queryParams) {
-    let endpoint = "projections/ffdi/annual/getAnnualFFDIProjections"
-    //c('lon', 'lat', 'years', 'emission', 'threshold')
-    return indrawebApiCall(endpoint, queryParams);
-}
-
-export const iwio = {
-    getAnnualObservations: getAnnualObservations,
-    getAnnualProjections: getAnnualProjections,
-    getAnnualThresholdObservations: getAnnualThresholdObservations,
-    getAnnualThresholdProjections: getAnnualThresholdProjections,
-    getAnnualFFDIObservations: getAnnualFFDIObservations,
-    getAnnualFFDIProjections: getAnnualFFDIProjections
-}
+export const iwio = createClimateClient();

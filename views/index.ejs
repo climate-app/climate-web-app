@@ -1,49 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
-
-<head>
-    <%- include('partials/head') %>
-        <%- include('index/head-index') %>
-</head>
-
+<head><%- include('partials/head') %></head>
 <body>
-
-    <header >
-        <%- include('partials/navbar'); %>
-    </header>
-
-    <main class="main-home">
-        <div class="row h-100 align-items-start px-2">
-
-            <div class="text-primary">
-                <h1 class="display-1 fw-bold text-center my-5">MyClimate</h1>
-
-                <p class="text-center my-5" style="max-width:500px;margin:auto;">
-                    climate predictions for your home
-                </p>
-
-                <div style="max-width:700px;margin:auto;">
-                    <input type="text" id="address-search" class="form-control" name="address-text"
-                        placeholder="Enter a NSW street address ..." autocomplete="off">
-                    <form action="./data-overview" method="get">
-                        <!-- <input type="text" id="address-search" name="address" placeholder="Enter a NSW street address."> -->
-                        <input type="hidden" id="address_id" name="address">
-                        <input id='get-address' class="btn btn-primary my-2" type="submit" value="Submit">
-                    </form>
-
+<header><%- include('partials/navbar') %></header>
+<main id="main-content" class="home-main">
+    <section class="hero">
+        <div class="hero-content">
+            <p class="eyebrow">Explore your local climate</p>
+            <h1>What will your home’s <em>climate</em> be like?</h1>
+            <p class="hero-intro">Understand how temperature, extreme heat and fire weather could change where you live.</p>
+            <% if (demoMode) { %><p class="notice">This environment is in demonstration mode. Try the sample report below.</p><% } %>
+            <form class="address-form" action="/data-overview" method="get" id="address-form">
+                <label for="address-search">Enter an address in NSW</label>
+                <div class="search-row">
+                    <div class="search-input-wrap">
+                        <input type="search" id="address-search" placeholder="Street address or suburb" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-options" aria-describedby="address-status" maxlength="160" autocomplete="off" required <%= demoMode ? 'disabled' : '' %>>
+                        <ul id="address-options" class="search-options" role="listbox" hidden></ul>
+                    </div>
+                    <input type="hidden" id="address_id" name="address">
+                    <button class="button-primary" id="get-address" type="submit" disabled>Explore my climate <span aria-hidden="true">→</span></button>
                 </div>
-
-            </div>
-    </main>
-
-    <footer>
-        <%- include('partials/footer'); %>
-    </footer>
-
-    <script>
-        autocompleteAddress('address-search')
-    </script>
-
-</body>
-
-</html>
+                <p class="search-status" id="address-status" role="status" aria-live="polite"><%= demoMode ? 'Live address search is disabled in demo mode.' : 'Choose an address from the suggested results.' %></p>
+                <noscript><p>Address search requires JavaScript. You can still open the sample report.</p></noscript>
+            </form>
+            <a class="sample-link" href="/data-overview?address=demo">Explore a sample report <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="hero-image" role="img" aria-label="Sunlit clouds in a blue sky">
+            
+        </div>
+    </section>
+    <section class="home-indicators" aria-labelledby="indicators-title">
+        <div class="section-heading"><h2 id="indicators-title">Climate starts close to home.</h2><a href="/evidence">How projections work →</a></div>
+        <div class="feature-grid">
+            <article class="feature"><div class="feature-icon heat-icon" aria-hidden="true">°</div><div><h3>Temperature</h3><p>Explore historical annual averages and compare climate projections.</p></div></article>
+            <article class="feature"><div class="feature-icon sun-icon" aria-hidden="true">☀</div><div><h3>Extreme heat</h3><p>See how the number of days reaching 35°C may change.</p></div></article>
+            <article class="feature"><div class="feature-icon fire-icon" aria-hidden="true">↟</div><div><h3>Fire weather</h3><p>Understand projected days meeting a fire weather threshold.</p></div></article>
+        </div>
+        <p class="coverage-note">Currently covering NSW addresses. Climate projections describe regional conditions, not the individual risk of a building.</p>
+    </section>
+</main>
+<footer><%- include('partials/footer') %></footer>
+<script>autocompleteAddress('address-search');</script>
+</body></html>
